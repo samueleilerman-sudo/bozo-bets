@@ -809,6 +809,7 @@
             
             const submitLabel = document.getElementById('submitPickLabel');
             const submitBtn = document.getElementById('submitBtn');
+            const formOverlay = document.getElementById('formOverlay');
             const overlayLockTitle = document.getElementById('overlayLockTitle');
             const overlayLockSubtitle = document.getElementById('overlayLockSubtitle');
             
@@ -832,15 +833,23 @@
 
                 document.getElementById('payoutIcon').className = `ph-fill ph-money mr-2 transition-colors ${isMain ? 'text-dkGreen' : 'text-purple-400'}`;
                 
-                if (isPast) {
+                if (appState.isAdminMode) {
+                    if (formOverlay) formOverlay.classList.add('hidden');
+                    submitBtn.disabled = false;
+                    submitBtn.className = `w-full text-black font-black py-3.5 rounded-xl transition-all uppercase tracking-widest text-sm flex items-center justify-center group mt-2 ${isMain ? 'bg-gradient-to-r from-dkGreen to-green-500 hover:from-green-400 shadow-[0_0_20px_rgba(34,197,94,0.4)]' : 'bg-gradient-to-r from-purple-400 to-fuchsia-400 hover:from-purple-300 text-white shadow-[0_0_20px_rgba(192,132,252,0.4)]'}`;
+                    submitBtn.innerHTML = `<span>${isPast ? `Admin: Add Week ${appState.viewingWeek} Pick` : 'Lock It In'}</span><i class="ph-fill ph-check-circle ml-2 group-hover:scale-110 transition-transform"></i>`;
+                } else if (isPast) {
+                    if (formOverlay) formOverlay.classList.remove('hidden');
                     submitBtn.disabled = true;
                     submitBtn.className = `w-full bg-gray-800 text-gray-500 font-black py-3.5 rounded-xl uppercase tracking-widest text-sm flex items-center justify-center group mt-2 opacity-50 cursor-not-allowed`;
                     submitBtn.innerHTML = `<span>Past Week</span><i class="ph-fill ph-lock ml-2"></i>`;
-                    if (appState.isLocked) {
-                        overlayLockTitle.innerText = "Viewing Past Week";
-                        overlayLockSubtitle.innerText = "Submissions closed.";
-                    }
+                    overlayLockTitle.innerText = "Viewing Past Week";
+                    overlayLockSubtitle.innerText = "Submissions closed.";
                 } else {
+                    if (formOverlay) {
+                        if (appState.isLocked) formOverlay.classList.remove('hidden');
+                        else formOverlay.classList.add('hidden');
+                    }
                     submitBtn.disabled = false;
                     submitBtn.className = `w-full text-black font-black py-3.5 rounded-xl transition-all uppercase tracking-widest text-sm flex items-center justify-center group mt-2 ${isMain ? 'bg-gradient-to-r from-dkGreen to-green-500 hover:from-green-400 shadow-[0_0_20px_rgba(34,197,94,0.4)]' : 'bg-gradient-to-r from-purple-400 to-fuchsia-400 hover:from-purple-300 text-white shadow-[0_0_20px_rgba(192,132,252,0.4)]'}`;
                     submitBtn.innerHTML = `<span>Lock It In</span><i class="ph-fill ph-check-circle ml-2 group-hover:scale-110 transition-transform"></i>`;
@@ -989,13 +998,15 @@
 
         function lockForm() { 
             appState.isLocked = true; 
-            document.getElementById('formOverlay').classList.remove('hidden'); 
+            if (!appState.isAdminMode) {
+                document.getElementById('formOverlay').classList.remove('hidden'); 
+            }
             updateWeekUI(); 
             renderVotes(); 
         }
         function unlockForm() { 
             appState.isLocked = false; 
-            if(appState.viewingWeek === appState.currentWeek) {
+            if(appState.viewingWeek === appState.currentWeek || appState.isAdminMode) {
                 document.getElementById('formOverlay').classList.add('hidden'); 
             }
             updateWeekUI();
@@ -1053,6 +1064,10 @@
                     timestamp: serverTimestamp()
                 });
                 
+                if (appState.isAdminMode && (appState.viewingWeek < appState.currentWeek || appState.isLocked)) {
+                    window.logAdminAction("Admin Add Pick", `Added ${name}'s ${appState.activeParlay} pick (${bet} @ ${odds}) for Week ${appState.viewingWeek}`);
+                }
+
                 document.getElementById('pickInput').value = '';
                 document.getElementById('oddsInput').value = '';
                 window.showToast("Pick Locked In! 🔒", "success");
@@ -1675,6 +1690,7 @@
                 extended.classList.remove('flex');
             }
             toggleAdminUI();
+            updateWeekUI();
             calculateDynamicCutoff();
         };
 
